@@ -1,4 +1,4 @@
-const CACHE_NAME = 'questlog-cache-v3';
+const CACHE_NAME = 'questlog-cache-v4';
 const ASSETS = [
   './',
   './index.html',
