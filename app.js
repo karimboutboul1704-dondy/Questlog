@@ -1,0 +1,597 @@
+const STORAGE_KEY = 'questlog_save_v1';
+
+const PERKS_CATALOG = [
+  { id: 'start', name: '☕ Caféine IV', desc: '+10% d’efficacité tant que la tasse est chaude.', check: (s) => s.level >= 1 },
+  { id: 'first_blood', name: '✅ Syndrome de la case cochée', desc: 'Ressent une poussée de dopamine à chaque validation.', check: (s) => s.completedCount >= 3 },
+  { id: 'gym_rat', name: '💪 Souleveur de courses', desc: 'Porte tous les sacs de supermarché en un seul voyage.', check: (s) => s.stats.str >= 3 },
+  { id: 'hacker', name: '⌨️ Maître du Ctrl+C / Ctrl+V', desc: 'Résout 80 % des bugs en lisant la documentation.', check: (s) => s.stats.tech >= 3 },
+  { id: 'big_brain', name: '🧠 Cerveau Galaxie', desc: 'Comprend enfin ses propres notes de cours.', check: (s) => s.stats.int >= 3 },
+  { id: 'iron_will', name: '🛡️ Procrastination vaincue', desc: 'A fait aujourd’hui ce qui pouvait attendre demain.', check: (s) => s.stats.disc >= 4 },
+  { id: 'saint', name: '😇 Parangon de Vertu', desc: 'Karma Global >= +30 : même ton réveil te respecte.', check: (s) => s.globalKarma >= 30 },
+  { id: 'demon', name: '😈 Seigneur du Chaos', desc: 'Karma Global <= -30 : "Je le ferai demain" est ta devise officielle.', check: (s) => s.globalKarma <= -30 },
+  { id: 'giga_chad', name: '🗿 Charisme d’Armoire à Glace', desc: 'Les portes s’ouvrent toutes seules sur ton passage.', check: (s) => s.level >= 6 },
+  { id: 'legend', name: '👑 Boss Final de l’Agenda', desc: 'Même les imprévus demandent rendez-vous.', check: (s) => s.level >= 10 }
+];
+
+function getTodayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const defaultState = {
+  level: 1,
+  xp: 0,
+  gold: 25,
+  globalKarma: 0,
+  lastDailyDate: getTodayStr(),
+  completedCount: 0,
+  stats: { str: 1, int: 1, tech: 1, disc: 1 },
+  dailies: [
+    { id: 201, title: 'Boire 1,5 L d’eau', weight: 5, completedToday: false },
+    { id: 202, title: '30 min de travail profond sans distraction', weight: 10, completedToday: false }
+  ],
+  quests: [
+    { id: 1, title: 'Tester la nouvelle version v3 avec Karma', category: 'Code / Tech', xp: 35, repeatable: false }
+  ],
+  rewards: [
+    { id: 101, title: '☕ Pause café / thé sans culpabilité', cost: 25 },
+    { id: 102, title: '🎮 1h de jeu vidéo ou série', cost: 75 },
+    { id: 103, title: '🍕 Repas plaisir au choix', cost: 150 }
+  ]
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(defaultState);
+    const parsed = JSON.parse(raw);
+    return {
+      ...structuredClone(defaultState),
+      ...parsed,
+      globalKarma: typeof parsed.globalKarma === 'number' ? parsed.globalKarma : 0,
+      lastDailyDate: parsed.lastDailyDate || getTodayStr(),
+      dailies: Array.isArray(parsed.dailies) ? parsed.dailies : structuredClone(defaultState.dailies),
+      stats: { ...defaultState.stats, ...(parsed.stats || {}) },
+      rewards: parsed.rewards || structuredClone(defaultState.rewards)
+    };
+  } catch {
+    return structuredClone(defaultState);
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+// --- Vérification du changement de jour & Bilan de Karma ---
+function checkDailyRollover() {
+  const today = getTodayStr();
+  if (state.lastDailyDate === today) return;
+
+  // Calcul du nombre de jours écoulés depuis la dernière ouverture
+  const lastDate = new Date(state.lastDailyDate + 'T00:00:00');
+  const currentDate = new Date(today + 'T00:00:00');
+  const diffDays = Math.max(1, Math.round((currentDate - lastDate) / (1000 * 60 * 60 * 24)));
+
+  // 1. Clôture de la dernière journée active : pénalité pour les tâches non cochées
+  let missedPenalty = 0;
+  state.dailies.forEach(d => {
+    if (!d.completedToday) {
+      missedPenalty += d.weight;
+    }
+    d.completedToday = false; // Réinitialisation pour aujourd'hui
+  });
+
+  // 2. Si plusieurs jours se sont écoulés sans ouvrir l'app, pénalité sur les jours intermédiaires
+  if (diffDays > 1 && state.dailies.length > 0) {
+    const fullDayTotal = state.dailies.reduce((sum, d) => sum + d.weight, 0);
+    missedPenalty += fullDayTotal * (diffDays - 1);
+  }
+
+  state.globalKarma -= missedPenalty;
+  state.lastDailyDate = today;
+  saveState();
+
+  if (missedPenalty > 0) {
+    setTimeout(() => {
+      showToast(`🌅 Nouveau jour ! Tâches manquées : -${missedPenalty} Karma Global.`);
+    }, 500);
+  }
+}
+
+function getDailyKarmaScore() {
+  return state.dailies.reduce((acc, d) => {
+    return acc + (d.completedToday ? d.weight : -d.weight);
+  }, 0);
+}
+
+function getAlignmentTitle(karma) {
+  if (karma >= 40) return 'Parangon';
+  if (karma >= 15) return 'Vertueux';
+  if (karma > 0) return 'Bienveillant';
+  if (karma === 0) return 'Neutre';
+  if (karma > -15) return 'Négligent';
+  if (karma > -40) return 'Corrompu';
+  return 'Chaotique';
+}
+
+function getXpForNextLevel(level) {
+  return Math.floor(100 * Math.pow(1.25, level - 1));
+}
+
+function getRankTitle(level) {
+  if (level < 3) return 'Novice';
+  if (level < 6) return 'Apprenti';
+  if (level < 10) return 'Opérateur';
+  if (level < 15) return 'Vétéran';
+  return 'Légende';
+}
+
+// --- Mise à jour visuelle de l'Avatar SVG (Muscles + Alignement Karma) ---
+function updateAvatarVisuals() {
+  const muscleFactor = Math.min(12, Math.floor((state.level - 1) * 1.2 + (state.stats.str - 1) * 1.5));
+
+  const torsoW = 32 + muscleFactor * 1.4;
+  const torsoX = 60 - torsoW / 2;
+  const torsoEl = document.getElementById('hero-torso');
+  torsoEl.setAttribute('width', torsoW);
+  torsoEl.setAttribute('x', torsoX);
+
+  const armW = 9 + muscleFactor * 0.7;
+  const armLeft = document.getElementById('arm-left');
+  const armRight = document.getElementById('arm-right');
+  armLeft.setAttribute('width', armW);
+  armLeft.setAttribute('x', torsoX - armW - 2);
+  armRight.setAttribute('width', armW);
+  armRight.setAttribute('x', torsoX + torsoW + 2);
+
+  const labelEl = document.getElementById('physique-label');
+  if (muscleFactor < 2) labelEl.textContent = 'Gabarit : Crevette';
+  else if (muscleFactor < 5) labelEl.textContent = 'Gabarit : Sec & Nerveux';
+  else if (muscleFactor < 8) labelEl.textContent = 'Gabarit : Athlète';
+  else if (muscleFactor < 11) labelEl.textContent = 'Gabarit : Armoire Normande';
+  else labelEl.textContent = 'Gabarit : Titan Olympien';
+
+  // Équipements de niveau
+  document.getElementById('hero-headband').setAttribute('opacity', state.level >= 3 ? '1' : '0');
+  document.getElementById('hero-crown').setAttribute('opacity', state.level >= 10 ? '1' : '0');
+
+  // Apparence selon le Karma Global (et du jour)
+  const effectiveKarma = state.globalKarma + getDailyKarmaScore();
+  const auraEl = document.getElementById('hero-aura');
+  const haloEl = document.getElementById('hero-halo');
+  const hornsEl = document.getElementById('hero-horns');
+  const browsEl = document.getElementById('hero-evil-brows');
+  const mouthEl = document.getElementById('hero-mouth');
+
+  if (effectiveKarma >= 15) {
+    haloEl.setAttribute('opacity', '1');
+    hornsEl.setAttribute('opacity', '0');
+    browsEl.setAttribute('opacity', '0');
+    mouthEl.setAttribute('d', 'M 54 33 Q 60 39 66 33');
+    auraEl.setAttribute('stroke', '#38bdf8');
+    auraEl.setAttribute('opacity', '0.85');
+  } else if (effectiveKarma <= -15) {
+    haloEl.setAttribute('opacity', '0');
+    hornsEl.setAttribute('opacity', '1');
+    browsEl.setAttribute('opacity', '1');
+    mouthEl.setAttribute('d', 'M 55 36 Q 60 32 65 36');
+    auraEl.setAttribute('stroke', '#ef4444');
+    auraEl.setAttribute('opacity', '0.85');
+  } else {
+    haloEl.setAttribute('opacity', '0');
+    hornsEl.setAttribute('opacity', '0');
+    browsEl.setAttribute('opacity', '0');
+    mouthEl.setAttribute('d', 'M 55 34 Q 60 37 65 34');
+    auraEl.setAttribute('stroke', '#10b981');
+    auraEl.setAttribute('opacity', state.level >= 6 ? '0.8' : '0');
+  }
+}
+
+// --- Rendu de la double jauge de Karma ---
+function renderKarma() {
+  const dailyKarma = getDailyKarmaScore();
+  const maxDailyPossible = Math.max(10, state.dailies.reduce((sum, d) => sum + d.weight, 0));
+
+  // Karma Global
+  const globalBadge = document.getElementById('karma-global-badge');
+  const globalValEl = document.getElementById('global-karma');
+  globalValEl.textContent = state.globalKarma > 0 ? `+${state.globalKarma}` : state.globalKarma;
+
+  globalBadge.classList.remove('positive', 'negative');
+  if (state.globalKarma > 0) globalBadge.classList.add('positive');
+  else if (state.globalKarma < 0) globalBadge.classList.add('negative');
+
+  // Karma Journalier (Mal <- 0 -> Bien)
+  const dailyValEl = document.getElementById('daily-karma-val');
+  dailyValEl.textContent = dailyKarma > 0 ? `+${dailyKarma}` : dailyKarma;
+  document.getElementById('alignment-title').textContent = getAlignmentTitle(dailyKarma);
+
+  const evilBar = document.getElementById('karma-bar-evil');
+  const goodBar = document.getElementById('karma-bar-good');
+
+  if (dailyKarma < 0) {
+    const pct = Math.min(100, (Math.abs(dailyKarma) / maxDailyPossible) * 100);
+    evilBar.style.width = `${pct}%`;
+    goodBar.style.width = '0%';
+  } else if (dailyKarma > 0) {
+    const pct = Math.min(100, (dailyKarma / maxDailyPossible) * 100);
+    goodBar.style.width = `${pct}%`;
+    evilBar.style.width = '0%';
+  } else {
+    evilBar.style.width = '0%';
+    goodBar.style.width = '0%';
+  }
+}
+
+// --- Actions sur les Tâches Journalières ---
+function toggleDaily(id) {
+  const daily = state.dailies.find(d => d.id === id);
+  if (!daily) return;
+
+  daily.completedToday = !daily.completedToday;
+
+  if (daily.completedToday) {
+    state.globalKarma += daily.weight;
+    state.xp += Math.round(daily.weight * 1.5);
+    state.gold += daily.weight;
+    checkLevelUp();
+    showToast(`😇 +${daily.weight} Karma, +${Math.round(daily.weight * 1.5)} XP !`);
+  } else {
+    // Annulation si décochée par erreur
+    state.globalKarma -= daily.weight;
+    state.xp = Math.max(0, state.xp - Math.round(daily.weight * 1.5));
+    state.gold = Math.max(0, state.gold - daily.weight);
+  }
+
+  saveState();
+  render();
+}
+
+function checkLevelUp() {
+  let leveledUp = false;
+  let required = getXpForNextLevel(state.level);
+  while (state.xp >= required) {
+    state.xp -= required;
+    state.level += 1;
+    leveledUp = true;
+    required = getXpForNextLevel(state.level);
+  }
+  if (leveledUp) {
+    showToast(`🎉 NIVEAU ${state.level} ! Ton avatar prend du muscle !`);
+  }
+}
+
+// --- Actions sur les Quêtes ---
+function completeQuest(id) {
+  const index = state.quests.findIndex(q => q.id === id);
+  if (index === -1) return;
+
+  const quest = state.quests[index];
+  if (!quest.repeatable) {
+    state.quests.splice(index, 1);
+  }
+
+  const goldEarned = Math.round(quest.xp * 0.7);
+  state.xp += quest.xp;
+  state.gold += goldEarned;
+  state.completedCount += 1;
+
+  if (quest.category === 'Sport') state.stats.str += 1;
+  else if (quest.category === 'Études') state.stats.int += 1;
+  else if (quest.category === 'Code / Tech') state.stats.tech += 1;
+  else state.stats.disc += 1;
+
+  checkLevelUp();
+  saveState();
+  render();
+  showToast(`+${quest.xp} XP & +${goldEarned} PO gagnés !`);
+}
+
+// --- Rendu Global ---
+function render() {
+  checkDailyRollover();
+
+  const requiredXp = getXpForNextLevel(state.level);
+  const progressPercent = Math.min(100, (state.xp / requiredXp) * 100);
+
+  document.getElementById('player-level').textContent = state.level;
+  document.getElementById('player-rank').textContent = getRankTitle(state.level);
+  document.getElementById('player-gold').textContent = state.gold;
+  document.getElementById('quests-completed').textContent = state.completedCount;
+  document.getElementById('current-xp').textContent = state.xp;
+  document.getElementById('next-level-xp').textContent = requiredXp;
+  document.getElementById('xp-bar').style.width = `${progressPercent}%`;
+
+  document.getElementById('stat-str').textContent = state.stats.str;
+  document.getElementById('stat-int').textContent = state.stats.int;
+  document.getElementById('stat-tech').textContent = state.stats.tech;
+  document.getElementById('stat-disc').textContent = state.stats.disc;
+
+  renderKarma();
+  updateAvatarVisuals();
+  renderPerks();
+  renderDailies();
+  renderQuests();
+  renderRewards();
+}
+
+function renderDailies() {
+  const listEl = document.getElementById('daily-list');
+  listEl.innerHTML = '';
+
+  const doneCount = state.dailies.filter(d => d.completedToday).length;
+  document.getElementById('daily-progress-text').textContent = `${doneCount} / ${state.dailies.length} accomplies`;
+
+  if (state.dailies.length === 0) {
+    listEl.innerHTML = `<li class="empty-state">Aucune tâche journalière configurée. Ajoutes-en une ci-dessus !</li>`;
+    return;
+  }
+
+  state.dailies.forEach(daily => {
+    const li = document.createElement('li');
+    li.className = `quest-item ${daily.completedToday ? 'daily-done' : ''}`;
+    li.innerHTML = `
+      <label class="daily-left">
+        <input type="checkbox" class="daily-checkbox" data-toggle-daily="${daily.id}" ${daily.completedToday ? 'checked' : ''}>
+        <div class="quest-info">
+          <span class="quest-title">${escapeHtml(daily.title)}</span>
+          <div class="quest-meta">
+            ${daily.completedToday
+              ? `<span class="tag tag-karma-good">😇 +${daily.weight} Karma validé</span>`
+              : `<span class="tag tag-karma-evil">😈 -${daily.weight} Karma si non fait</span>`
+            }
+            <span class="tag tag-xp">+${Math.round(daily.weight * 1.5)} XP</span>
+          </div>
+        </div>
+      </label>
+      <div class="quest-actions">
+        <button class="btn-delete" data-del-daily="${daily.id}" title="Supprimer cette habitude">✕</button>
+      </div>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function renderPerks() {
+  const container = document.getElementById('perks-list');
+  container.innerHTML = '';
+  PERKS_CATALOG.forEach(perk => {
+    if (perk.check(state)) {
+      const span = document.createElement('span');
+      span.className = 'perk-badge';
+      span.textContent = perk.name;
+      span.title = perk.desc;
+      container.appendChild(span);
+    }
+  });
+}
+
+function renderQuests() {
+  const filter = document.getElementById('filter-category').value;
+  const listEl = document.getElementById('quest-list');
+  listEl.innerHTML = '';
+
+  const filtered = filter === 'ALL' ? state.quests : state.quests.filter(q => q.category === filter);
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<li class="empty-state">Aucune quête active dans cette catégorie.</li>`;
+    return;
+  }
+
+  filtered.forEach(quest => {
+    const goldReward = Math.round(quest.xp * 0.7);
+    const li = document.createElement('li');
+    li.className = 'quest-item';
+    li.innerHTML = `
+      <div class="quest-info">
+        <span class="quest-title">${escapeHtml(quest.title)}</span>
+        <div class="quest-meta">
+          <span class="tag">${quest.category}</span>
+          <span class="tag tag-xp">+${quest.xp} XP</span>
+          <span class="tag tag-gold">+${goldReward} PO</span>
+          ${quest.repeatable ? '<span class="tag">↻ Répétable</span>' : ''}
+        </div>
+      </div>
+      <div class="quest-actions">
+        <button class="btn-complete" data-id="${quest.id}">Valider</button>
+        <button class="btn-delete" data-del="${quest.id}" title="Supprimer">✕</button>
+      </div>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function renderRewards() {
+  const listEl = document.getElementById('reward-list');
+  listEl.innerHTML = '';
+
+  if (state.rewards.length === 0) {
+    listEl.innerHTML = `<li class="empty-state">Ajoute tes propres récompenses IRL ci-dessus !</li>`;
+    return;
+  }
+
+  state.rewards.forEach(reward => {
+    const canAfford = state.gold >= reward.cost;
+    const li = document.createElement('li');
+    li.className = 'quest-item';
+    li.innerHTML = `
+      <div class="quest-info">
+        <span class="quest-title">${escapeHtml(reward.title)}</span>
+        <div class="quest-meta">
+          <span class="tag tag-gold">Coût : ${reward.cost} PO</span>
+        </div>
+      </div>
+      <div class="quest-actions">
+        <button class="btn-buy" data-buy="${reward.id}" ${canAfford ? '' : 'disabled'}>S'offrir</button>
+        <button class="btn-delete" data-del-reward="${reward.id}" title="Supprimer">✕</button>
+      </div>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// --- Événements DOM ---
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn, .tab-content').forEach(el => el.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Ajout tâche journalière
+document.getElementById('daily-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const titleInput = document.getElementById('daily-title');
+  const weight = parseInt(document.getElementById('daily-weight').value, 10);
+  state.dailies.push({
+    id: Date.now(),
+    title: titleInput.value.trim(),
+    weight,
+    completedToday: false
+  });
+  titleInput.value = '';
+  saveState();
+  render();
+});
+
+// Cocher / supprimer tâche journalière
+document.getElementById('daily-list').addEventListener('change', (e) => {
+  if (e.target.dataset.toggleDaily) {
+    toggleDaily(Number(e.target.dataset.toggleDaily));
+  }
+});
+
+document.getElementById('daily-list').addEventListener('click', (e) => {
+  if (e.target.dataset.delDaily) {
+    state.dailies = state.dailies.filter(d => d.id !== Number(e.target.dataset.delDaily));
+    saveState();
+    render();
+  }
+});
+
+// Ajout & validation quêtes
+document.getElementById('quest-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const titleInput = document.getElementById('quest-title');
+  state.quests.unshift({
+    id: Date.now(),
+    title: titleInput.value.trim(),
+    category: document.getElementById('quest-category').value,
+    xp: parseInt(document.getElementById('quest-difficulty').value, 10),
+    repeatable: document.getElementById('quest-repeatable').checked
+  });
+  titleInput.value = '';
+  saveState();
+  render();
+});
+
+document.getElementById('quest-list').addEventListener('click', (e) => {
+  if (e.target.dataset.id) completeQuest(Number(e.target.dataset.id));
+  if (e.target.dataset.del) {
+    state.quests = state.quests.filter(q => q.id !== Number(e.target.dataset.del));
+    saveState();
+    render();
+  }
+});
+
+// Boutique
+document.getElementById('reward-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const titleInput = document.getElementById('reward-title');
+  const costInput = document.getElementById('reward-cost');
+  state.rewards.push({
+    id: Date.now(),
+    title: titleInput.value.trim(),
+    cost: parseInt(costInput.value, 10)
+  });
+  titleInput.value = '';
+  saveState();
+  render();
+});
+
+document.getElementById('reward-list').addEventListener('click', (e) => {
+  if (e.target.dataset.buy) {
+    const reward = state.rewards.find(r => r.id === Number(e.target.dataset.buy));
+    if (reward && state.gold >= reward.cost) {
+      state.gold -= reward.cost;
+      saveState();
+      render();
+      showToast(`🎁 Récompense débloquée : ${reward.title} !`);
+    }
+  }
+  if (e.target.dataset.delReward) {
+    state.rewards = state.rewards.filter(r => r.id !== Number(e.target.dataset.delReward));
+    saveState();
+    render();
+  }
+});
+
+document.getElementById('filter-category').addEventListener('change', render);
+
+// Export / Import / Reset
+document.getElementById('btn-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `questlog-v3-backup-${getTodayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('input-import').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    try {
+      const imported = JSON.parse(event.target.result);
+      if (typeof imported.level === 'number' && Array.isArray(imported.quests)) {
+        state = { ...structuredClone(defaultState), ...imported };
+        saveState();
+        render();
+        showToast('Sauvegarde importée !');
+      }
+    } catch { showToast('Fichier invalide.'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if (confirm('Réinitialiser toute ta progression (niveau, XP, karma et quêtes) ?')) {
+    state = structuredClone(defaultState);
+    saveState();
+    render();
+  }
+});
+
+let toastTimeout;
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3500);
+}
+
+// Vérification automatique toutes les minutes si l'app reste ouverte après minuit
+setInterval(render, 60000);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+
+render();

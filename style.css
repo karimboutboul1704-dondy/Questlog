@@ -1,0 +1,411 @@
+:root {
+  --bg-main: #0d1117;
+  --bg-card: #161b22;
+  --bg-input: #0d1117;
+  --border: #30363d;
+  --text-main: #e6edf3;
+  --text-muted: #8b949e;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --xp-bar: #10b981;
+  --gold: #f59e0b;
+  --danger: #ef4444;
+  --karma-good: #38bdf8;
+  --karma-evil: #ef4444;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  line-height: 1.5;
+  padding: 1.25rem 1rem;
+}
+
+.app-container {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.player-card, .quest-creator, .quest-board {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+/* Avatar & Profil */
+.hero-showcase {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.avatar-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem;
+  min-width: 120px;
+}
+
+.avatar-box svg * { transition: all 0.4s ease; }
+
+.physique-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
+  text-align: center;
+}
+
+.hero-details { flex: 1; }
+
+.player-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.6rem;
+  gap: 0.5rem;
+}
+
+.badges-right {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.rank-badge {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--xp-bar);
+  font-weight: 700;
+}
+
+h1 { font-size: 1.55rem; font-weight: 700; }
+h2 { font-size: 1.05rem; margin-bottom: 0.9rem; }
+
+.gold-badge {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: var(--gold);
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.karma-global-badge {
+  background: rgba(139, 148, 158, 0.15);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: all 0.3s ease;
+}
+
+.karma-global-badge.positive {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: var(--karma-good);
+}
+
+.karma-global-badge.negative {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--karma-evil);
+}
+
+.xp-bar-wrapper {
+  width: 100%;
+  height: 11px;
+  background: var(--bg-input);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.xp-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #059669, var(--xp-bar));
+  transition: width 0.35s ease;
+}
+
+.xp-details {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 0.3rem;
+}
+
+/* Statistiques */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.stat-pill {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.4rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.stat-pill strong { color: var(--text-main); margin-left: 0.2rem; }
+
+/* Échelle de Karma Journalière (Mal <- 0 -> Bien) */
+.karma-section {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.karma-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  margin-bottom: 0.4rem;
+}
+
+.evil-label { color: var(--karma-evil); font-weight: 700; }
+.good-label { color: var(--karma-good); font-weight: 700; }
+.karma-title { color: var(--text-muted); }
+.karma-title strong { color: var(--text-main); }
+
+.karma-scale-wrapper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  position: relative;
+}
+
+.karma-half {
+  flex: 1;
+  height: 100%;
+  display: flex;
+}
+
+.karma-half.left {
+  justify-content: flex-end; /* Remplit de la droite (centre) vers la gauche */
+}
+
+.karma-half.right {
+  justify-content: flex-start; /* Remplit de la gauche (centre) vers la droite */
+}
+
+.karma-fill-evil {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(270deg, #b91c1c, var(--karma-evil));
+  transition: width 0.35s ease;
+}
+
+.karma-fill-good {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #0284c7, var(--karma-good));
+  transition: width 0.35s ease;
+}
+
+.karma-center-mark {
+  width: 3px;
+  height: 100%;
+  background: var(--text-main);
+  z-index: 2;
+}
+
+/* Compétences débloquées */
+.perks-section {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.perks-title {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 0.45rem;
+}
+
+.perks-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+.perk-badge {
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 5px;
+  cursor: help;
+}
+
+/* Onglets */
+.tabs { display: flex; gap: 0.5rem; }
+
+.tab-btn {
+  flex: 1;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 0.65rem 0.4rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  border-color: var(--accent);
+  color: var(--text-main);
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.tab-content { display: none; flex-direction: column; gap: 1.25rem; }
+.tab-content.active { display: flex; }
+
+/* Formulaires & Boutons */
+#quest-form { display: flex; flex-direction: column; gap: 0.75rem; }
+
+input[type="text"], input[type="number"], select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.form-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.form-row select { flex: 1; min-width: 130px; }
+
+.checkbox-label {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-size: 0.85rem; color: var(--text-muted); cursor: pointer;
+}
+
+button, .file-upload {
+  cursor: pointer; border: none; border-radius: 6px;
+  padding: 0.6rem 1rem; font-size: 0.88rem; font-weight: 600;
+}
+
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+
+.btn-secondary {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text-muted); font-size: 0.8rem; padding: 0.45rem 0.75rem;
+}
+.btn-secondary:hover { color: var(--text-main); border-color: var(--text-muted); }
+
+.btn-danger {
+  background: transparent; border: 1px solid rgba(239, 68, 68, 0.4);
+  color: var(--danger); font-size: 0.8rem; padding: 0.45rem 0.75rem; margin-left: auto;
+}
+
+/* Listes & Tâches Journalières */
+.board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.board-header h2 { margin-bottom: 0; }
+.daily-progress-text { font-size: 0.82rem; color: var(--text-muted); }
+.quest-list { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
+
+.quest-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  background: var(--bg-input); border: 1px solid var(--border);
+  padding: 0.75rem 1rem; border-radius: 8px;
+  transition: opacity 0.2s, border-color 0.2s;
+}
+
+.quest-item.daily-done {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.04);
+}
+
+.quest-item.daily-done .quest-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.daily-left {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex: 1;
+  cursor: pointer;
+}
+
+.daily-checkbox {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--karma-good);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.quest-info { display: flex; flex-direction: column; gap: 0.25rem; }
+.quest-title { font-weight: 600; font-size: 0.95rem; }
+.quest-meta { display: flex; flex-wrap: wrap; gap: 0.45rem; font-size: 0.75rem; color: var(--text-muted); }
+
+.tag { background: var(--bg-card); border: 1px solid var(--border); padding: 0.1rem 0.45rem; border-radius: 4px; }
+.tag-xp { color: var(--xp-bar); font-weight: 600; }
+.tag-gold { color: var(--gold); font-weight: 600; }
+.tag-karma-good { color: var(--karma-good); font-weight: 600; }
+.tag-karma-evil { color: var(--karma-evil); font-weight: 600; }
+
+.quest-actions { display: flex; gap: 0.4rem; }
+
+.btn-complete {
+  background: rgba(16, 185, 129, 0.15); color: var(--xp-bar);
+  border: 1px solid rgba(16, 185, 129, 0.3); padding: 0.4rem 0.75rem;
+}
+.btn-complete:hover { background: var(--xp-bar); color: #000; }
+
+.btn-buy {
+  background: rgba(245, 158, 11, 0.15); color: var(--gold);
+  border: 1px solid rgba(245, 158, 11, 0.4); padding: 0.4rem 0.75rem;
+}
+.btn-buy:hover:not(:disabled) { background: var(--gold); color: #000; }
+.btn-buy:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-delete { background: transparent; color: var(--text-muted); padding: 0.4rem 0.55rem; }
+.btn-delete:hover { color: var(--danger); }
+
+.empty-state { text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 1.25rem 0; }
+.data-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+.toast {
+  position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--bg-card);
+  border: 1px solid var(--xp-bar); color: var(--text-main);
+  padding: 0.75rem 1.2rem; border-radius: 8px; font-size: 0.9rem;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5); transition: opacity 0.3s, transform 0.3s; z-index: 100;
+}
+.toast.hidden { opacity: 0; transform: translateY(12px); pointer-events: none; }
+
+@media (max-width: 520px) {
+  .hero-showcase { flex-direction: column; align-items: stretch; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
