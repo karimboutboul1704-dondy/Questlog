@@ -209,6 +209,20 @@
       </div>
     </section>
 
+<!-- Configuration Synchronisation Cloud (GitHub Gist) -->
+    <section class="quest-creator sync-panel">
+      <div class="board-header" style="margin-bottom: 0.6rem;">
+        <h2>☁️ Synchronisation GitHub Gist</h2>
+        <span id="sync-status" class="daily-progress-text">Non configuré (Local uniquement)</span>
+      </div>
+      <div class="form-row">
+        <input type="text" id="gist-id" placeholder="ID du Gist (ex: a1b2c3d4...)" style="flex: 1; min-width: 160px;">
+        <input type="password" id="gist-token" placeholder="Token GitHub (ghp_...)" style="flex: 1; min-width: 160px;">
+        <button type="button" id="btn-save-sync" class="btn-primary">Connecter</button>
+        <button type="button" id="btn-force-sync" class="btn-secondary" title="Forcer la synchronisation maintenant">↻ Sync</button>
+      </div>
+    </section>
+    
     <!-- Sauvegarde & Restauration -->
     <footer class="data-controls">
       <button id="btn-export" class="btn-secondary">Exporter (.json)</button>
