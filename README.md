@@ -5,7 +5,7 @@
 * **Zéro compte imposé, zéro pub :** par défaut, toutes tes données restent stockées localement sur ton appareil (avec export/import en `.json`).
 * **Synchronisation Cloud optionnelle :** connecte ton propre **GitHub Gist privé** pour retrouver ton personnage, ton XP et tes quêtes en temps réel sur ton ordinateur et ton smartphone.
 * **Fonctionne hors ligne :** une fois installée, l'application s'ouvre instantanément dans sa propre fenêtre dédiée, même sans connexion internet.
-
+/!\ voici le vrai lien de téléchargement : https://karimboutboul1704-dondy.github.io/Questlog/
 ---
 
 ## 🚀 Installation rapide (Recommandé : Chrome, Brave, Edge, Chromium)
