@@ -2,7 +2,8 @@
 
 **QuestLog** est une Progressive Web App (PWA) 100 % autonome qui transforme tes tâches quotidiennes et objectifs personnels en quêtes de jeu vidéo : gain d'XP, montée de niveau, avatar évolutif, système de Karma (Bien / Mal), compétences débloquées et boutique de récompenses IRL.
 
-* **Zéro compte, zéro pub :** toutes tes données sont sauvegardées localement sur ton appareil (avec export/import en `.json`).
+* **Zéro compte imposé, zéro pub :** par défaut, toutes tes données restent stockées localement sur ton appareil (avec export/import en `.json`).
+* **Synchronisation Cloud optionnelle :** connecte ton propre **GitHub Gist privé** pour retrouver ton personnage, ton XP et tes quêtes en temps réel sur ton ordinateur et ton smartphone.
 * **Fonctionne hors ligne :** une fois installée, l'application s'ouvre instantanément dans sa propre fenêtre dédiée, même sans connexion internet.
 
 ---
