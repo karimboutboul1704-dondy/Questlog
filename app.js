@@ -1,4 +1,6 @@
 const STORAGE_KEY = 'questlog_save_v1';
+const SYNC_CONFIG_KEY = 'questlog_gist_config_v1';
+const GIST_FILENAME = 'questlog-save.json';
 
 const PERKS_CATALOG = [
   { id: 'start', name: '☕ Caféine IV', desc: '+10% d’efficacité tant que la tasse est chaude.', check: (s) => s.level >= 1 },
@@ -7,8 +9,8 @@ const PERKS_CATALOG = [
   { id: 'hacker', name: '⌨️ Maître du Ctrl+C / Ctrl+V', desc: 'Résout 80 % des bugs en lisant la documentation.', check: (s) => s.stats.tech >= 3 },
   { id: 'big_brain', name: '🧠 Cerveau Galaxie', desc: 'Comprend enfin ses propres notes de cours.', check: (s) => s.stats.int >= 3 },
   { id: 'iron_will', name: '🛡️ Procrastination vaincue', desc: 'A fait aujourd’hui ce qui pouvait attendre demain.', check: (s) => s.stats.disc >= 4 },
-  { id: 'saint', name: '😇 Parangon de Vertu', desc: 'Karma Global >= +30 : même ton réveil te respecte.', check: (s) => s.globalKarma >= 30 },
-  { id: 'demon', name: '😈 Seigneur du Chaos', desc: 'Karma Global <= -30 : "Je le ferai demain" est ta devise officielle.', check: (s) => s.globalKarma <= -30 },
+  { id: 'saint', name: '😇 Parangon de Vertu', desc: 'Karma Global >= +30 : même ton réveil te respecte.', check: (s) => s.globalKarma >= 100 },
+  { id: 'demon', name: '😈 Seigneur du Chaos', desc: 'Karma Global <= -30 : "Je le ferai demain" est ta devise officielle.', check: (s) => s.globalKarma <= -50 },
   { id: 'giga_chad', name: '🗿 Charisme d’Armoire à Glace', desc: 'Les portes s’ouvrent toutes seules sur ton passage.', check: (s) => s.level >= 6 },
   { id: 'legend', name: '👑 Boss Final de l’Agenda', desc: 'Même les imprévus demandent rendez-vous.', check: (s) => s.level >= 10 }
 ];
@@ -22,6 +24,7 @@ function getTodayStr() {
 }
 
 const defaultState = {
+  lastModified: 0,
   level: 1,
   xp: 0,
   gold: 25,
@@ -34,7 +37,7 @@ const defaultState = {
     { id: 202, title: '30 min de travail profond sans distraction', weight: 10, completedToday: false }
   ],
   quests: [
-    { id: 1, title: 'Tester la nouvelle version v3 avec Karma', category: 'Code / Tech', xp: 35, repeatable: false }
+    { id: 1, title: 'Configurer la synchro GitHub Gist', category: 'Code / Tech', xp: 35, repeatable: false }
   ],
   rewards: [
     { id: 101, title: '☕ Pause café / thé sans culpabilité', cost: 25 },
@@ -44,28 +47,155 @@ const defaultState = {
 };
 
 let state = loadState();
+let syncConfig = loadSyncConfig();
+let pushTimeout = null;
+
+function loadSyncConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY)) || { gistId: '', token: '' };
+  } catch {
+    return { gistId: '', token: '' };
+  }
+}
+
+function saveSyncConfig(gistId, token) {
+  syncConfig = { gistId: gistId.trim(), token: token.trim() };
+  localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+}
+
+function setSyncStatus(text, color = 'var(--text-muted)') {
+  const el = document.getElementById('sync-status');
+  if (el) {
+    el.textContent = text;
+    el.style.color = color;
+  }
+}
+
+function normalizeState(rawObj) {
+  return {
+    ...structuredClone(defaultState),
+    ...rawObj,
+    lastModified: typeof rawObj.lastModified === 'number' ? rawObj.lastModified : 0,
+    globalKarma: typeof rawObj.globalKarma === 'number' ? rawObj.globalKarma : 0,
+    lastDailyDate: rawObj.lastDailyDate || getTodayStr(),
+    dailies: Array.isArray(rawObj.dailies) ? rawObj.dailies : structuredClone(defaultState.dailies),
+    stats: { ...defaultState.stats, ...(rawObj.stats || {}) },
+    rewards: rawObj.rewards || structuredClone(defaultState.rewards)
+  };
+}
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(defaultState);
-    const parsed = JSON.parse(raw);
-    return {
-      ...structuredClone(defaultState),
-      ...parsed,
-      globalKarma: typeof parsed.globalKarma === 'number' ? parsed.globalKarma : 0,
-      lastDailyDate: parsed.lastDailyDate || getTodayStr(),
-      dailies: Array.isArray(parsed.dailies) ? parsed.dailies : structuredClone(defaultState.dailies),
-      stats: { ...defaultState.stats, ...(parsed.stats || {}) },
-      rewards: parsed.rewards || structuredClone(defaultState.rewards)
-    };
+    return normalizeState(JSON.parse(raw));
   } catch {
     return structuredClone(defaultState);
   }
 }
 
-function saveState() {
+function saveState(skipCloudPush = false) {
+  if (!skipCloudPush) {
+    state.lastModified = Date.now();
+  }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+  if (!skipCloudPush && syncConfig.gistId && syncConfig.token) {
+    scheduleCloudPush();
+  }
+}
+
+// --- Synchronisation GitHub Gist (Pull & Push) ---
+function scheduleCloudPush() {
+  setSyncStatus('Enregistrement cloud...', 'var(--gold)');
+  clearTimeout(pushTimeout);
+  pushTimeout = setTimeout(() => {
+    pushToGist();
+  }, 1500);
+}
+
+async function pushToGist() {
+  if (!syncConfig.gistId || !syncConfig.token) return;
+  try {
+    const res = await fetch(`https://api.github.com/gists/${syncConfig.gistId}`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `Bearer ${syncConfig.token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        files: {
+          [GIST_FILENAME]: {
+            content: JSON.stringify(state, null, 2)
+          }
+        }
+      })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSyncStatus(`Synchronisé (${timeStr})`, 'var(--xp-bar)');
+  } catch (err) {
+    console.error('Erreur Push Gist:', err);
+    setSyncStatus('Hors ligne (sauvegarde locale active)', 'var(--danger)');
+  }
+}
+
+async function pullFromGist(manual = false) {
+  if (!syncConfig.gistId || !syncConfig.token) return;
+  setSyncStatus('Vérification cloud...', 'var(--accent)');
+
+  try {
+    // Paramètre anti-cache pour obtenir la dernière révision immédiatement
+    const res = await fetch(`https://api.github.com/gists/${syncConfig.gistId}?t=${Date.now()}`, {
+      headers: {
+        'Authorization': `Bearer ${syncConfig.token}`,
+        'Accept': 'application/vnd.github+json'
+      }
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const fileObj = data.files && data.files[GIST_FILENAME];
+
+    if (!fileObj || !fileObj.content) {
+      throw new Error(`Fichier ${GIST_FILENAME} introuvable dans le Gist`);
+    }
+
+    const remoteRaw = JSON.parse(fileObj.content);
+    const isRemoteEmpty = !remoteRaw || Object.keys(remoteRaw).length === 0;
+
+    if (isRemoteEmpty) {
+      // Premier branchement sur un Gist vierge : on pousse la sauvegarde locale
+      await pushToGist();
+      if (manual) showToast('Gist initialisé avec ta sauvegarde locale !');
+      return;
+    }
+
+    const remoteState = normalizeState(remoteRaw);
+
+    if (remoteState.lastModified > state.lastModified) {
+      // Le cloud est plus récent : on met à jour l'appareil local
+      state = remoteState;
+      saveState(true);
+      render();
+      if (manual) showToast('Progression récupérée depuis le cloud !');
+    } else if (state.lastModified > remoteState.lastModified) {
+      // L'appareil local a des modifications plus récentes : on pousse vers le cloud
+      await pushToGist();
+      if (manual) showToast('Modifications locales envoyées vers le cloud !');
+    } else if (manual) {
+      showToast('Déjà à jour avec le cloud.');
+    }
+
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSyncStatus(`Synchronisé (${timeStr})`, 'var(--xp-bar)');
+  } catch (err) {
+    console.error('Erreur Pull Gist:', err);
+    setSyncStatus('Échec synchro (vérifie ID/Token ou réseau)', 'var(--danger)');
+    if (manual) showToast('Erreur de connexion au Gist GitHub.');
+  }
 }
 
 // --- Vérification du changement de jour & Bilan de Karma ---
@@ -73,21 +203,18 @@ function checkDailyRollover() {
   const today = getTodayStr();
   if (state.lastDailyDate === today) return;
 
-  // Calcul du nombre de jours écoulés depuis la dernière ouverture
   const lastDate = new Date(state.lastDailyDate + 'T00:00:00');
   const currentDate = new Date(today + 'T00:00:00');
   const diffDays = Math.max(1, Math.round((currentDate - lastDate) / (1000 * 60 * 60 * 24)));
 
-  // 1. Clôture de la dernière journée active : pénalité pour les tâches non cochées
   let missedPenalty = 0;
   state.dailies.forEach(d => {
     if (!d.completedToday) {
       missedPenalty += d.weight;
     }
-    d.completedToday = false; // Réinitialisation pour aujourd'hui
+    d.completedToday = false;
   });
 
-  // 2. Si plusieurs jours se sont écoulés sans ouvrir l'app, pénalité sur les jours intermédiaires
   if (diffDays > 1 && state.dailies.length > 0) {
     const fullDayTotal = state.dailies.reduce((sum, d) => sum + d.weight, 0);
     missedPenalty += fullDayTotal * (diffDays - 1);
@@ -132,7 +259,7 @@ function getRankTitle(level) {
   return 'Légende';
 }
 
-// --- Mise à jour visuelle de l'Avatar SVG (Muscles + Alignement Karma) ---
+// --- Mise à jour visuelle de l'Avatar SVG ---
 function updateAvatarVisuals() {
   const muscleFactor = Math.min(12, Math.floor((state.level - 1) * 1.2 + (state.stats.str - 1) * 1.5));
 
@@ -157,11 +284,9 @@ function updateAvatarVisuals() {
   else if (muscleFactor < 11) labelEl.textContent = 'Gabarit : Armoire Normande';
   else labelEl.textContent = 'Gabarit : Titan Olympien';
 
-  // Équipements de niveau
   document.getElementById('hero-headband').setAttribute('opacity', state.level >= 3 ? '1' : '0');
   document.getElementById('hero-crown').setAttribute('opacity', state.level >= 10 ? '1' : '0');
 
-  // Apparence selon le Karma Global (et du jour)
   const effectiveKarma = state.globalKarma + getDailyKarmaScore();
   const auraEl = document.getElementById('hero-aura');
   const haloEl = document.getElementById('hero-halo');
@@ -193,12 +318,10 @@ function updateAvatarVisuals() {
   }
 }
 
-// --- Rendu de la double jauge de Karma ---
 function renderKarma() {
   const dailyKarma = getDailyKarmaScore();
   const maxDailyPossible = Math.max(10, state.dailies.reduce((sum, d) => sum + d.weight, 0));
 
-  // Karma Global
   const globalBadge = document.getElementById('karma-global-badge');
   const globalValEl = document.getElementById('global-karma');
   globalValEl.textContent = state.globalKarma > 0 ? `+${state.globalKarma}` : state.globalKarma;
@@ -207,7 +330,6 @@ function renderKarma() {
   if (state.globalKarma > 0) globalBadge.classList.add('positive');
   else if (state.globalKarma < 0) globalBadge.classList.add('negative');
 
-  // Karma Journalier (Mal <- 0 -> Bien)
   const dailyValEl = document.getElementById('daily-karma-val');
   dailyValEl.textContent = dailyKarma > 0 ? `+${dailyKarma}` : dailyKarma;
   document.getElementById('alignment-title').textContent = getAlignmentTitle(dailyKarma);
@@ -229,7 +351,6 @@ function renderKarma() {
   }
 }
 
-// --- Actions sur les Tâches Journalières ---
 function toggleDaily(id) {
   const daily = state.dailies.find(d => d.id === id);
   if (!daily) return;
@@ -243,7 +364,6 @@ function toggleDaily(id) {
     checkLevelUp();
     showToast(`😇 +${daily.weight} Karma, +${Math.round(daily.weight * 1.5)} XP !`);
   } else {
-    // Annulation si décochée par erreur
     state.globalKarma -= daily.weight;
     state.xp = Math.max(0, state.xp - Math.round(daily.weight * 1.5));
     state.gold = Math.max(0, state.gold - daily.weight);
@@ -267,7 +387,6 @@ function checkLevelUp() {
   }
 }
 
-// --- Actions sur les Quêtes ---
 function completeQuest(id) {
   const index = state.quests.findIndex(q => q.id === id);
   if (index === -1) return;
@@ -293,7 +412,6 @@ function completeQuest(id) {
   showToast(`+${quest.xp} XP & +${goldEarned} PO gagnés !`);
 }
 
-// --- Rendu Global ---
 function render() {
   checkDailyRollover();
 
@@ -450,7 +568,6 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-// Ajout tâche journalière
 document.getElementById('daily-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const titleInput = document.getElementById('daily-title');
@@ -466,7 +583,6 @@ document.getElementById('daily-form').addEventListener('submit', (e) => {
   render();
 });
 
-// Cocher / supprimer tâche journalière
 document.getElementById('daily-list').addEventListener('change', (e) => {
   if (e.target.dataset.toggleDaily) {
     toggleDaily(Number(e.target.dataset.toggleDaily));
@@ -481,7 +597,6 @@ document.getElementById('daily-list').addEventListener('click', (e) => {
   }
 });
 
-// Ajout & validation quêtes
 document.getElementById('quest-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const titleInput = document.getElementById('quest-title');
@@ -506,7 +621,6 @@ document.getElementById('quest-list').addEventListener('click', (e) => {
   }
 });
 
-// Boutique
 document.getElementById('reward-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const titleInput = document.getElementById('reward-title');
@@ -540,13 +654,30 @@ document.getElementById('reward-list').addEventListener('click', (e) => {
 
 document.getElementById('filter-category').addEventListener('change', render);
 
+// Événements Synchro GitHub Gist
+document.getElementById('btn-save-sync').addEventListener('click', () => {
+  const gistId = document.getElementById('gist-id').value;
+  const token = document.getElementById('gist-token').value;
+  saveSyncConfig(gistId, token);
+  if (gistId && token) {
+    pullFromGist(true);
+  } else {
+    setSyncStatus('Non configuré (Local uniquement)');
+    showToast('Synchronisation cloud désactivée.');
+  }
+});
+
+document.getElementById('btn-force-sync').addEventListener('click', () => {
+  pullFromGist(true);
+});
+
 // Export / Import / Reset
 document.getElementById('btn-export').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `questlog-v3-backup-${getTodayStr()}.json`;
+  a.download = `questlog-v4-backup-${getTodayStr()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -559,7 +690,7 @@ document.getElementById('input-import').addEventListener('change', (e) => {
     try {
       const imported = JSON.parse(event.target.result);
       if (typeof imported.level === 'number' && Array.isArray(imported.quests)) {
-        state = { ...structuredClone(defaultState), ...imported };
+        state = normalizeState(imported);
         saveState();
         render();
         showToast('Sauvegarde importée !');
@@ -587,11 +718,24 @@ function showToast(msg) {
   toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3500);
 }
 
-// Vérification automatique toutes les minutes si l'app reste ouverte après minuit
+// Initialisation
+if (syncConfig.gistId) document.getElementById('gist-id').value = syncConfig.gistId;
+if (syncConfig.token) document.getElementById('gist-token').value = syncConfig.token;
+
 setInterval(render, 60000);
+
+// Synchronise automatiquement quand on revient sur l'onglet ou l'app mobile
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && syncConfig.gistId && syncConfig.token) {
+    pullFromGist(false);
+  }
+});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
 }
 
 render();
+if (syncConfig.gistId && syncConfig.token) {
+  pullFromGist(false);
+}
