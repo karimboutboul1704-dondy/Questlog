@@ -3,16 +3,57 @@ const SYNC_CONFIG_KEY = 'questlog_gist_config_v1';
 const GIST_FILENAME = 'questlog-save.json';
 
 const PERKS_CATALOG = [
+  // --- Début & Volume de quêtes ---
   { id: 'start', name: '☕ Caféine IV', desc: '+10% d’efficacité tant que la tasse est chaude.', check: (s) => s.level >= 1 },
   { id: 'first_blood', name: '✅ Syndrome de la case cochée', desc: 'Ressent une poussée de dopamine à chaque validation.', check: (s) => s.completedCount >= 3 },
+  { id: 'warm_up', name: '🔥 Machine lancée', desc: '10 quêtes accomplies : l’inertie est vaincue.', check: (s) => s.completedCount >= 10 },
+  { id: 'grinder', name: '⚙️ Stakhanoviste du Dimanche', desc: '25 quêtes accomplies : les to-do lists tremblent en ta présence.', check: (s) => s.completedCount >= 25 },
+  { id: 'centurion', name: '🏛️ Centurion de la Productivité', desc: '100 quêtes accomplies : tu as officiellement vaincu la flemme.', check: (s) => s.completedCount >= 100 },
+
+  // --- Force (Sport) ---
   { id: 'gym_rat', name: '💪 Souleveur de courses', desc: 'Porte tous les sacs de supermarché en un seul voyage.', check: (s) => s.stats.str >= 3 },
+  { id: 'spartan', name: '🛡️ Métabolisme de Sparte', desc: 'Les escaliers en panne ne sont plus un obstacle, mais un échauffement.', check: (s) => s.stats.str >= 7 },
+  { id: 'hercules', name: '⚡ Demi-Dieu de la Fonte', desc: 'Ton ombre a des abdominaux.', check: (s) => s.stats.str >= 15 },
+  { id: 'ZyZZ', name: '🔱 ZyZZ', desc: 'Héro originel de la discipline sportive.', check: (s) => s.stats.str >= 30 },
+
+  // --- Tech (Code / Tech) ---
   { id: 'hacker', name: '⌨️ Maître du Ctrl+C / Ctrl+V', desc: 'Résout 80 % des bugs en lisant la documentation.', check: (s) => s.stats.tech >= 3 },
+  { id: 'root_access', name: '🐧 Sudo Make Me a Sandwich', desc: 'Parle couramment le terminal et méprise les interfaces graphiques.', check: (s) => s.stats.tech >= 7 },
+  { id: 'architect', name: '🧬 Architecte de la Matrice', desc: 'Peut débugger un script rien qu’en le fixant du regard.', check: (s) => s.stats.tech >= 15 },
+  { id: 'demiurge', name: '🙏 Demiurge Informacosmique', desc: 'Etre unique doué de l ubiquité par ses VM mentales', check: (s) => s.stats.tech >=30}, 
+
+  // --- Intelligence (Études) ---
   { id: 'big_brain', name: '🧠 Cerveau Galaxie', desc: 'Comprend enfin ses propres notes de cours.', check: (s) => s.stats.int >= 3 },
+  { id: 'polymath', name: '📚 Érudit Nocturne', desc: 'Retient des concepts complexes sans ouvrir trois onglets Wikipédia.', check: (s) => s.stats.int >= 7 },
+  { id: 'omniscient', name: '🔮 Oracle Académique', desc: 'A déjà lu la bibliographie avant même le début du cours.', check: (s) => s.stats.int >= 15 },
+  { id: 'battant', name: 'Dunning VS Kruger', desc: 'A battu la courbe, sait qu il ne sait rien.', check: (s) => s.stats.int >= 30 },
+
+  // --- Discipline (Général & Logistique) ---
   { id: 'iron_will', name: '🛡️ Procrastination vaincue', desc: 'A fait aujourd’hui ce qui pouvait attendre demain.', check: (s) => s.stats.disc >= 4 },
-  { id: 'saint', name: '😇 Parangon de Vertu', desc: 'Karma Global >= +30 : même ton réveil te respecte.', check: (s) => s.globalKarma >= 100 },
-  { id: 'demon', name: '😈 Seigneur du Chaos', desc: 'Karma Global <= -30 : "Je le ferai demain" est ta devise officielle.', check: (s) => s.globalKarma <= -50 },
-  { id: 'giga_chad', name: '🗿 Charisme d’Armoire à Glace', desc: 'Les portes s’ouvrent toutes seules sur ton passage.', check: (s) => s.level >= 6 },
-  { id: 'legend', name: '👑 Boss Final de l’Agenda', desc: 'Même les imprévus demandent rendez-vous.', check: (s) => s.level >= 10 }
+  { id: 'quartermaster', name: '📦 Maître de la Logistique', desc: 'Aucune facture, aucun papier administratif ne lui échappe.', check: (s) => s.stats.disc >= 8 },
+  { id: 'stoic', name: '🗿 Empereur Stoïcien', desc: 'Reste imperturbable face aux imprévus de dernière minute.', check: (s) => s.stats.disc >= 15 },
+  { id: 'goggins', name: ' David Goggins', desc: 'Sait que le chemin difficile est souvent celui à emprunter', check: (s) => s.stats.disc >= 30 },
+
+  // --- Économie & Pièces d'Or ---
+  { id: 'saver', name: '🪙 Écureuil Prévoyant', desc: 'Possède au moins 200 PO en réserve sans tout dépenser.', check: (s) => s.gold >= 200 },
+  { id: 'dragon_hoard', name: '🐉 Trésor de Smaug', desc: 'Dort sur un matelas de 1 000 Pièces d’Or.', check: (s) => s.gold >= 1000 },
+
+  // --- Polyvalence (Build équilibré) ---
+  { id: 'renaissance', name: '⚜️ Homme de la Renaissance', desc: 'Toutes les statistiques (FOR, INT, TECH, DISC) sont >= 4.', check: (s) => s.stats.str >= 4 && s.stats.int >= 4 && s.stats.tech >= 4 && s.stats.disc >= 4 },
+  { id: 'apex', name: '🧬 Spec-Ops Polyvalent', desc: 'Toutes les statistiques sont >= 10 : opérationnel sur tous les terrains.', check: (s) => s.stats.str >= 10 && s.stats.int >= 10 && s.stats.tech >= 10 && s.stats.disc >= 10 },
+
+  // --- Karma (Bien & Mal) ---
+  { id: 'saint', name: '😇 Parangon de Vertu', desc: 'Karma Global >= +30 : même ton réveil te respecte.', check: (s) => s.globalKarma >= 30 },
+  { id: 'archangel', name: '✨ Avatar de la Discipline', desc: 'Karma Global >= +100 : une régularité quasi surnaturelle.', check: (s) => s.globalKarma >= 100 },
+  { id: 'demon', name: '😈 Seigneur du Chaos', desc: 'Karma Global <= -30 : "Je le ferai demain" est ta devise officielle.', check: (s) => s.globalKarma <= -30 },
+  { id: 'abyss', name: '💀 Ambassadeur de la Flemme', desc: 'Karma Global <= -100 : les tâches journalières sont purement décoratives.', check: (s) => s.globalKarma <= -100 },
+
+  // --- Paliers de Niveau ---
+  { id: 'giga_chad', name: '🗿 Charisme d’Armoire à Glace', desc: 'Les portes s’ouvrent toutes seules sur ton passage (Niveau 6).', check: (s) => s.level >= 6 },
+  { id: 'legend', name: '👑 Boss Final de l’Agenda', desc: 'Même les imprévus demandent rendez-vous (Niveau 10).', check: (s) => s.level >= 10 },
+  { id: 'mythic', name: '🌌 Entité Mythique', desc: 'Niveau 20 atteint : le temps s’adapte à ton emploi du temps.', check: (s) => s.level >= 20 },
+  { id: 'immortal', name: '♾️ Légende Vivante', desc: 'Niveau 30 atteint : tu as plié le jeu.', check: (s) => s.level >= 30 },
+  { id: 'mari', name: '💍 Homme à marier', desc: 'Niveau 50 atteint : tu es la perle rare du marché du dating, sait ce que tu vaux.', check: (s) => s.level >= 30 },
 ];
 
 function getTodayStr() {
