@@ -14,25 +14,25 @@ const PERKS_CATALOG = [
   { id: 'gym_rat', name: '💪 Souleveur de courses', desc: 'Porte tous les sacs de supermarché en un seul voyage.', check: (s) => s.stats.str >= 3 },
   { id: 'spartan', name: '🛡️ Métabolisme de Sparte', desc: 'Les escaliers en panne ne sont plus un obstacle, mais un échauffement.', check: (s) => s.stats.str >= 7 },
   { id: 'hercules', name: '⚡ Demi-Dieu de la Fonte', desc: 'Ton ombre a des abdominaux.', check: (s) => s.stats.str >= 15 },
-  { id: 'ZyZZ', name: '🔱 ZyZZ', desc: 'Héro originel de la discipline sportive.', check: (s) => s.stats.str >= 30 },
+  { id: 'ZyZZ', name: '🔱 ZyZZ', desc: 'Héros originel de la discipline sportive.', check: (s) => s.stats.str >= 30 },
 
   // --- Tech (Code / Tech) ---
   { id: 'hacker', name: '⌨️ Maître du Ctrl+C / Ctrl+V', desc: 'Résout 80 % des bugs en lisant la documentation.', check: (s) => s.stats.tech >= 3 },
   { id: 'root_access', name: '🐧 Sudo Make Me a Sandwich', desc: 'Parle couramment le terminal et méprise les interfaces graphiques.', check: (s) => s.stats.tech >= 7 },
   { id: 'architect', name: '🧬 Architecte de la Matrice', desc: 'Peut débugger un script rien qu’en le fixant du regard.', check: (s) => s.stats.tech >= 15 },
-  { id: 'demiurge', name: '🙏 Demiurge Informacosmique', desc: 'Etre unique doué de l ubiquité par ses VM mentales', check: (s) => s.stats.tech >=30}, 
+  { id: 'demiurge', name: '🙏 Démiurge Informacosmique', desc: 'Être unique doué de l’ubiquité par ses VM mentales.', check: (s) => s.stats.tech >= 30 },
 
   // --- Intelligence (Études) ---
   { id: 'big_brain', name: '🧠 Cerveau Galaxie', desc: 'Comprend enfin ses propres notes de cours.', check: (s) => s.stats.int >= 3 },
   { id: 'polymath', name: '📚 Érudit Nocturne', desc: 'Retient des concepts complexes sans ouvrir trois onglets Wikipédia.', check: (s) => s.stats.int >= 7 },
   { id: 'omniscient', name: '🔮 Oracle Académique', desc: 'A déjà lu la bibliographie avant même le début du cours.', check: (s) => s.stats.int >= 15 },
-  { id: 'battant', name: 'Dunning VS Kruger', desc: 'A battu la courbe, sait qu il ne sait rien.', check: (s) => s.stats.int >= 30 },
+  { id: 'battant', name: '📈 Dunning VS Kruger', desc: 'A battu la courbe, sait qu’il ne sait rien.', check: (s) => s.stats.int >= 30 },
 
   // --- Discipline (Général & Logistique) ---
   { id: 'iron_will', name: '🛡️ Procrastination vaincue', desc: 'A fait aujourd’hui ce qui pouvait attendre demain.', check: (s) => s.stats.disc >= 4 },
   { id: 'quartermaster', name: '📦 Maître de la Logistique', desc: 'Aucune facture, aucun papier administratif ne lui échappe.', check: (s) => s.stats.disc >= 8 },
   { id: 'stoic', name: '🗿 Empereur Stoïcien', desc: 'Reste imperturbable face aux imprévus de dernière minute.', check: (s) => s.stats.disc >= 15 },
-  { id: 'goggins', name: ' David Goggins', desc: 'Sait que le chemin difficile est souvent celui à emprunter', check: (s) => s.stats.disc >= 30 },
+  { id: 'goggins', name: '🏃 David Goggins', desc: 'Sait que le chemin difficile est souvent celui à emprunter.', check: (s) => s.stats.disc >= 30 },
 
   // --- Économie & Pièces d'Or ---
   { id: 'saver', name: '🪙 Écureuil Prévoyant', desc: 'Possède au moins 200 PO en réserve sans tout dépenser.', check: (s) => s.gold >= 200 },
@@ -53,8 +53,45 @@ const PERKS_CATALOG = [
   { id: 'legend', name: '👑 Boss Final de l’Agenda', desc: 'Même les imprévus demandent rendez-vous (Niveau 10).', check: (s) => s.level >= 10 },
   { id: 'mythic', name: '🌌 Entité Mythique', desc: 'Niveau 20 atteint : le temps s’adapte à ton emploi du temps.', check: (s) => s.level >= 20 },
   { id: 'immortal', name: '♾️ Légende Vivante', desc: 'Niveau 30 atteint : tu as plié le jeu.', check: (s) => s.level >= 30 },
-  { id: 'mari', name: '💍 Homme à marier', desc: 'Niveau 50 atteint : tu es la perle rare du marché du dating, sait ce que tu vaux.', check: (s) => s.level >= 30 },
+  { id: 'mari', name: '💍 Homme à marier', desc: 'Niveau 50 atteint : tu es la perle rare du marché du dating, sais ce que tu vaux.', check: (s) => s.level >= 50 },
+
+  // --- Compteurs de sobriété (génériques) ---
+  {
+    id: 'streak_7d',
+    name: '🔥 Première Semaine Propre',
+    desc: 'Au moins 7 jours tenus sur un compteur de sobriété.',
+    check: (s) => (s.trackers || []).some(t => getElapsedDetails(t.startDate).days >= 7)
+  },
+  {
+    id: 'streak_30d',
+    name: '🫁 Souffle d’Acier',
+    desc: 'Plus de 30 jours sans craquer sur un défi de sobriété.',
+    check: (s) => (s.trackers || []).some(t => getElapsedDetails(t.startDate).days >= 30)
+  }
 ];
+
+const MILESTONE_PRESETS = {
+  empty: [],
+  smoking: [
+    { days: 1, label: 'Monoxyde de carbone éliminé du sang' },
+    { days: 3, label: 'Nicotine évacuée, odorat et goût en hausse' },
+    { days: 14, label: 'Circulation sanguine et souffle améliorés' },
+    { days: 30, label: 'Toux et fatigue diminuées, peau plus nette' },
+    { days: 90, label: 'Capacité pulmonaire +10 à +30 %' }
+  ],
+  dopamine: [
+    { days: 1, label: 'Rupture du réflexe automatique' },
+    { days: 7, label: 'Clarté mentale et baisse de la fatigue cognitive' },
+    { days: 14, label: 'Regain de motivation et concentration accrue' },
+    { days: 30, label: 'Recalibrage progressif des récepteurs de dopamine' },
+    { days: 90, label: 'Réinitialisation complète des habitudes neuronales' }
+  ],
+  sugar: [
+    { days: 3, label: 'Fin des pics de glycémie et coups de barre' },
+    { days: 14, label: 'Énergie stable toute la journée' },
+    { days: 30, label: 'Peau plus nette et inflammation réduite' }
+  ]
+};
 
 function getTodayStr() {
   const now = new Date();
@@ -84,7 +121,8 @@ const defaultState = {
     { id: 101, title: '☕ Pause café / thé sans culpabilité', cost: 25 },
     { id: 102, title: '🎮 1h de jeu vidéo ou série', cost: 75 },
     { id: 103, title: '🍕 Repas plaisir au choix', cost: 150 }
-  ]
+  ],
+  trackers: []
 };
 
 let state = loadState();
@@ -121,7 +159,8 @@ function normalizeState(rawObj) {
     lastDailyDate: rawObj.lastDailyDate || getTodayStr(),
     dailies: Array.isArray(rawObj.dailies) ? rawObj.dailies : structuredClone(defaultState.dailies),
     stats: { ...defaultState.stats, ...(rawObj.stats || {}) },
-    rewards: rawObj.rewards || structuredClone(defaultState.rewards)
+    rewards: rawObj.rewards || structuredClone(defaultState.rewards),
+    trackers: Array.isArray(rawObj.trackers) ? rawObj.trackers : structuredClone(defaultState.trackers)
   };
 }
 
@@ -135,13 +174,13 @@ function loadState() {
   }
 }
 
-function saveState(skipCloudPush = false) {
+function saveState(skipCloudPush = false, isReset = false) {
   if (!skipCloudPush) {
-    state.lastModified = Date.now();
+    state.lastModified = isReset ? 0 : Date.now();
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-  if (!skipCloudPush && syncConfig.gistId && syncConfig.token) {
+  if (!skipCloudPush && !isReset && syncConfig.gistId && syncConfig.token) {
     scheduleCloudPush();
   }
 }
@@ -188,7 +227,6 @@ async function pullFromGist(manual = false) {
   setSyncStatus('Vérification cloud...', 'var(--accent)');
 
   try {
-    // Paramètre anti-cache pour obtenir la dernière révision immédiatement
     const res = await fetch(`https://api.github.com/gists/${syncConfig.gistId}?t=${Date.now()}`, {
       headers: {
         'Authorization': `Bearer ${syncConfig.token}`,
@@ -208,22 +246,21 @@ async function pullFromGist(manual = false) {
     const isRemoteEmpty = !remoteRaw || Object.keys(remoteRaw).length === 0;
 
     if (isRemoteEmpty) {
-      // Premier branchement sur un Gist vierge : on pousse la sauvegarde locale
       await pushToGist();
       if (manual) showToast('Gist initialisé avec ta sauvegarde locale !');
       return;
     }
 
     const remoteState = normalizeState(remoteRaw);
+    const isLocalFresh = state.level === 1 && state.completedCount === 0 && state.xp === 0;
+    const isRemoteProgressed = remoteState.level > 1 || remoteState.completedCount > 0 || remoteState.xp > 0;
 
-    if (remoteState.lastModified > state.lastModified) {
-      // Le cloud est plus récent : on met à jour l'appareil local
+    if (remoteState.lastModified > state.lastModified || (isLocalFresh && isRemoteProgressed)) {
       state = remoteState;
       saveState(true);
       render();
       if (manual) showToast('Progression récupérée depuis le cloud !');
-    } else if (state.lastModified > remoteState.lastModified) {
-      // L'appareil local a des modifications plus récentes : on pousse vers le cloud
+    } else if (state.lastModified > remoteState.lastModified && !isLocalFresh) {
       await pushToGist();
       if (manual) showToast('Modifications locales envoyées vers le cloud !');
     } else if (manual) {
@@ -237,6 +274,76 @@ async function pullFromGist(manual = false) {
     setSyncStatus('Échec synchro (vérifie ID/Token ou réseau)', 'var(--danger)');
     if (manual) showToast('Erreur de connexion au Gist GitHub.');
   }
+}
+
+// --- Compteurs de sobriété ---
+function getElapsedDetails(isoDateStr) {
+  const start = new Date(isoDateStr).getTime();
+  const diffMs = Math.max(0, Date.now() - start);
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+  const exactDays = diffMs / (1000 * 60 * 60 * 24);
+  return { days, hours, minutes, exactDays };
+}
+
+function renderTrackers() {
+  const container = document.getElementById('trackers-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (state.trackers.length === 0) {
+    container.innerHTML = `<div class="empty-state">Aucun compteur actif. Crée ton premier défi de sobriété ci-dessus !</div>`;
+    return;
+  }
+
+  state.trackers.forEach(tracker => {
+    const { days, hours, minutes, exactDays } = getElapsedDetails(tracker.startDate);
+    const savedMoney = (exactDays * (tracker.dailyCost || 0)).toFixed(2);
+    const milestones = (tracker.milestones || []).sort((a, b) => a.days - b.days);
+
+    const milestonesHtml = milestones.map((m, idx) => {
+      const unlocked = days >= m.days;
+      return `
+        <div class="milestone-item ${unlocked ? 'unlocked' : ''}">
+          <span>${unlocked ? '✅' : '🔒'} <strong>J+${m.days}</strong> : ${escapeHtml(m.label)}</span>
+          <div style="display:flex; align-items:center; gap:0.5rem;">
+            <strong>${unlocked ? 'Débloqué' : `J-${m.days - days}`}</strong>
+            <button class="btn-delete" data-del-ms="${tracker.id}:${idx}" title="Supprimer ce palier" style="padding:0 0.3rem;">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const card = document.createElement('div');
+    card.className = 'tracker-card';
+    card.innerHTML = `
+      <div class="tracker-top">
+        <div>
+          <h3>${escapeHtml(tracker.title)}</h3>
+          <div class="tracker-timer">${days}j ${hours}h ${minutes}m</div>
+          <div class="tracker-sub">Depuis le ${new Date(tracker.startDate).toLocaleDateString('fr-FR')}</div>
+        </div>
+        ${tracker.dailyCost > 0 ? `<div class="tracker-savings">💶 ${savedMoney} € économisés</div>` : ''}
+      </div>
+
+      <div class="milestones-list">
+        ${milestonesHtml || '<span class="tracker-sub">Aucun bénéfice défini. Ajoute tes propres paliers ci-dessous :</span>'}
+        <form class="add-milestone-form" data-add-ms="${tracker.id}">
+          <input type="number" name="msDays" placeholder="Jours" min="1" required>
+          <input type="text" name="msLabel" placeholder="Bénéfice attendu (ex: Meilleur sommeil)" required>
+          <button type="submit" class="btn-secondary">+ Palier</button>
+        </form>
+      </div>
+
+      <div class="tracker-footer">
+        <button class="btn-secondary" data-relapse="${tracker.id}">↻ Rechute (RAZ)</button>
+        <button class="btn-delete" data-del-tracker="${tracker.id}" title="Supprimer ce compteur">✕</button>
+      </div>
+    `;
+    container.appendChild(card);
+  });
 }
 
 // --- Vérification du changement de jour & Bilan de Karma ---
@@ -477,6 +584,7 @@ function render() {
   renderPerks();
   renderDailies();
   renderQuests();
+  renderTrackers();
   renderRewards();
 }
 
@@ -662,6 +770,72 @@ document.getElementById('quest-list').addEventListener('click', (e) => {
   }
 });
 
+// Événements Compteurs de sobriété
+document.getElementById('tracker-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = document.getElementById('tracker-title').value.trim();
+  const dateVal = document.getElementById('tracker-date').value;
+  const cost = parseFloat(document.getElementById('tracker-cost').value) || 0;
+  const presetKey = document.getElementById('tracker-preset').value;
+  if (!title || !dateVal) return;
+
+  state.trackers.push({
+    id: 'trk_' + Date.now(),
+    title,
+    startDate: `${dateVal}T08:00:00`,
+    dailyCost: cost,
+    milestones: structuredClone(MILESTONE_PRESETS[presetKey] || [])
+  });
+
+  document.getElementById('tracker-title').value = '';
+  saveState();
+  render();
+});
+
+document.getElementById('trackers-container')?.addEventListener('submit', (e) => {
+  if (e.target.dataset.addMs) {
+    e.preventDefault();
+    const tracker = state.trackers.find(t => t.id === e.target.dataset.addMs);
+    if (!tracker) return;
+    const days = parseInt(e.target.msDays.value, 10);
+    const label = e.target.msLabel.value.trim();
+    if (!days || !label) return;
+
+    tracker.milestones = tracker.milestones || [];
+    tracker.milestones.push({ days, label });
+    saveState();
+    render();
+  }
+});
+
+document.getElementById('trackers-container')?.addEventListener('click', (e) => {
+  if (e.target.dataset.delMs) {
+    const [trkId, idxStr] = e.target.dataset.delMs.split(':');
+    const tracker = state.trackers.find(t => t.id === trkId);
+    if (tracker && tracker.milestones) {
+      tracker.milestones.splice(Number(idxStr), 1);
+      saveState();
+      render();
+    }
+  }
+  if (e.target.dataset.relapse) {
+    const t = state.trackers.find(x => x.id === e.target.dataset.relapse);
+    if (t && confirm(`Remettre le compteur "${t.title}" à zéro maintenant ?`)) {
+      t.startDate = new Date().toISOString();
+      state.globalKarma -= 15;
+      saveState();
+      render();
+      showToast('Compteur remis à zéro. On repart tout de suite !');
+    }
+  }
+  if (e.target.dataset.delTracker) {
+    state.trackers = state.trackers.filter(x => x.id !== e.target.dataset.delTracker);
+    saveState();
+    render();
+  }
+});
+
+// Boutique
 document.getElementById('reward-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const titleInput = document.getElementById('reward-title');
@@ -718,7 +892,7 @@ document.getElementById('btn-export').addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `questlog-v4-backup-${getTodayStr()}.json`;
+  a.download = `questlog-v8-backup-${getTodayStr()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -743,10 +917,11 @@ document.getElementById('input-import').addEventListener('change', (e) => {
 });
 
 document.getElementById('btn-reset').addEventListener('click', () => {
-  if (confirm('Réinitialiser toute ta progression (niveau, XP, karma et quêtes) ?')) {
+  if (confirm('Réinitialiser la progression locale sur cet appareil ?')) {
     state = structuredClone(defaultState);
-    saveState();
+    saveState(false, true);
     render();
+    showToast('Profil local remis à zéro. Clique sur Sync pour charger le cloud.');
   }
 });
 
@@ -765,7 +940,6 @@ if (syncConfig.token) document.getElementById('gist-token').value = syncConfig.t
 
 setInterval(render, 60000);
 
-// Synchronise automatiquement quand on revient sur l'onglet ou l'app mobile
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && syncConfig.gistId && syncConfig.token) {
     pullFromGist(false);
