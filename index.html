@@ -1,9 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="QuestLog">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0d1117">
@@ -118,6 +115,7 @@
     <nav class="tabs">
       <button class="tab-btn active" data-tab="tab-dailies">☀️ Journalières</button>
       <button class="tab-btn" data-tab="tab-quests">⚔️ Quêtes</button>
+      <button class="tab-btn" data-tab="tab-streaks">🔥 Sobriété</button>
       <button class="tab-btn" data-tab="tab-shop">🍺 Taverne</button>
     </nav>
 
@@ -195,7 +193,32 @@
       </section>
     </main>
 
-    <!-- ONGLET 3 : BOUTIQUE DE RÉCOMPENSES IRL -->
+    <!-- ONGLET 3 : COMPTEURS D'ABSTINENCE & BÉNÉFICES -->
+    <section id="tab-streaks" class="tab-content">
+      <div class="quest-creator">
+        <h2>Nouveau compteur de sobriété / défi</h2>
+        <form id="tracker-form">
+          <div class="form-row">
+            <input type="text" id="tracker-title" placeholder="Ex: Arrêt tabac, sucre, réseaux..." required style="flex: 2; min-width: 180px;">
+            <input type="date" id="tracker-date" required style="flex: 1; min-width: 140px;">
+          </div>
+          <div class="form-row">
+            <input type="number" id="tracker-cost" placeholder="Économie €/jour (0 si aucun)" min="0" step="0.5" style="flex: 1; min-width: 140px;">
+            <select id="tracker-preset" style="flex: 1; min-width: 160px;">
+              <option value="empty">Paliers : Vierge (à personnaliser)</option>
+              <option value="smoking">Modèle : Tabac / Vape</option>
+              <option value="dopamine">Modèle : Écrans / Dopamine</option>
+              <option value="sugar">Modèle : Sucre / Malbouffe</option>
+            </select>
+            <button type="submit" class="btn-primary">+ Créer le compteur</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="trackers-container" class="quest-list"></div>
+    </section>
+
+    <!-- ONGLET 4 : BOUTIQUE DE RÉCOMPENSES IRL -->
     <section id="tab-shop" class="tab-content">
       <div class="quest-creator">
         <h2>Créer une récompense IRL</h2>
@@ -225,7 +248,7 @@
         <button type="button" id="btn-force-sync" class="btn-secondary" title="Forcer la synchronisation maintenant">↻ Sync</button>
       </div>
     </section>
-    
+
     <!-- Sauvegarde & Restauration -->
     <footer class="data-controls">
       <button id="btn-export" class="btn-secondary">Exporter (.json)</button>
